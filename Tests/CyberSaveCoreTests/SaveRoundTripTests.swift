@@ -17,23 +17,32 @@ final class SaveRoundTripTests: XCTestCase {
     }
 
     private func realSaveFolderIfAvailable() -> URL? {
-        let path = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/CD Projekt Red/Cyberpunk 2077/Saves/ManualSave-21")
-        return FileManager.default.fileExists(atPath: path.appendingPathComponent("sav.dat").path) ? path : nil
+        if let override = ProcessInfo.processInfo.environment["CPEM_TEST_SAVE_DIR"], !override.isEmpty {
+            let url = URL(fileURLWithPath: override, isDirectory: true)
+            if FileManager.default.fileExists(atPath: url.appendingPathComponent("sav.dat").path) {
+                return url
+            }
+        }
+        let savesRoot = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/CD Projekt Red/Cyberpunk 2077/Saves", isDirectory: true)
+        let entries = (try? FileManager.default.contentsOfDirectory(at: savesRoot, includingPropertiesForKeys: nil)) ?? []
+        return entries
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            .first { FileManager.default.fileExists(atPath: $0.appendingPathComponent("sav.dat").path) }
     }
 
     func testRealSaveContainerAndREDPackageRoundTrip() throws {
         guard let sourceFolder = realSaveFolderIfAvailable() else {
-            throw XCTSkip("ManualSave-21 not present on this machine")
+            throw XCTSkip("No local Cyberpunk 2077 save folder found (set CPEM_TEST_SAVE_DIR to run)")
         }
 
-        let copyFolder = tempRoot.appendingPathComponent("ManualSave-21", isDirectory: true)
+        let copyFolder = tempRoot.appendingPathComponent("ManualSave-1", isDirectory: true)
         try FileManager.default.copyItem(at: sourceFolder, to: copyFolder)
 
         let savURL = copyFolder.appendingPathComponent("sav.dat")
         let originalContainer = try SaveContainer.load(from: savURL)
-        XCTAssertEqual(originalContainer.saveVersion, 277)
-        XCTAssertEqual(originalContainer.gameVersion, 2500)
+        XCTAssertGreaterThan(originalContainer.saveVersion, 0)
+        XCTAssertGreaterThanOrEqual(originalContainer.gameVersion, 2000)
         XCTAssertGreaterThan(originalContainer.nodes.count, 200)
 
         // Round-trip serialize without changes
@@ -52,14 +61,14 @@ final class SaveRoundTripTests: XCTestCase {
 
     func testEditCharacterEddiesBackupAndSaveAsNewSlot() throws {
         guard let sourceFolder = realSaveFolderIfAvailable() else {
-            throw XCTSkip("ManualSave-21 not present on this machine")
+            throw XCTSkip("No local Cyberpunk 2077 save folder found (set CPEM_TEST_SAVE_DIR to run)")
         }
 
         let savesDir = tempRoot.appendingPathComponent("Saves", isDirectory: true)
         let backupsDir = tempRoot.appendingPathComponent("Backups", isDirectory: true)
         try FileManager.default.createDirectory(at: savesDir, withIntermediateDirectories: true)
 
-        let copyFolder = savesDir.appendingPathComponent("ManualSave-21", isDirectory: true)
+        let copyFolder = savesDir.appendingPathComponent("ManualSave-1", isDirectory: true)
         try FileManager.default.copyItem(at: sourceFolder, to: copyFolder)
 
         let summaries = SaveMetadataDocument.scanSaves(in: savesDir)
@@ -69,7 +78,7 @@ final class SaveRoundTripTests: XCTestCase {
         let backupManager = BackupManager(rootDirectory: backupsDir)
         let session = try SaveSession(summary: summary, backupManager: backupManager)
 
-        // Capture initial values dynamically (safe across user gameplay updates to ManualSave-21)
+        // Capture initial values dynamically so tests work on any valid save
         let initialEddies = session.eddies
         let initialAttr = session.playerState.devPoint(type: "Attribute")
         let initialPrimary = session.playerState.devPoint(type: "Primary")
@@ -91,7 +100,7 @@ final class SaveRoundTripTests: XCTestCase {
 
         // Save in-place (creates backup)
         let backupRecord = try session.saveInPlace(backupManager: backupManager)
-        XCTAssertEqual(backupManager.listBackups(for: "ManualSave-21").count, 1)
+        XCTAssertEqual(backupManager.listBackups(for: "ManualSave-1").count, 1)
 
         // Re-load modified save from disk and verify edits persisted
         let reloadedSummary = SaveMetadataDocument.scanSaves(in: savesDir)[0]
@@ -119,13 +128,15 @@ final class SaveRoundTripTests: XCTestCase {
 
         // Test Save as New Slot
         let newSlotURL = try reloadedSession.saveAsNewSlot()
-        XCTAssertEqual(newSlotURL.lastPathComponent, "ManualSave-22")
+        XCTAssertEqual(newSlotURL.lastPathComponent, "ManualSave-2")
         XCTAssertTrue(FileManager.default.fileExists(atPath: newSlotURL.appendingPathComponent("sav.dat").path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: newSlotURL.appendingPathComponent("screenshot.png").path))
 
-        // Test Rollback of ManualSave-21
+        // Test Rollback of ManualSave-1
         try backupManager.restoreBackup(backupRecord, to: copyFolder)
-        let rolledBackSummary = SaveMetadataDocument.scanSaves(in: savesDir).first { $0.name == "ManualSave-21" }!
+        let rolledBackSummary = try XCTUnwrap(
+            SaveMetadataDocument.scanSaves(in: savesDir).first { $0.folderURL.lastPathComponent == "ManualSave-1" }
+        )
         let rolledBackSession = try SaveSession(summary: rolledBackSummary, backupManager: backupManager)
         XCTAssertEqual(rolledBackSession.eddies, initialEddies)
         XCTAssertEqual(rolledBackSession.playerState.level, initialLevel)
@@ -158,9 +169,9 @@ final class SaveRoundTripTests: XCTestCase {
         XCTAssertEqual(apogee?.supportsCustomStats, false)
 
         guard let sourceFolder = realSaveFolderIfAvailable() else {
-            throw XCTSkip("ManualSave-21 not present on this machine")
+            throw XCTSkip("No local Cyberpunk 2077 save folder found (set CPEM_TEST_SAVE_DIR to run)")
         }
-        let copyFolder = tempRoot.appendingPathComponent("ManualSave-21-DB", isDirectory: true)
+        let copyFolder = tempRoot.appendingPathComponent("ManualSave-DB", isDirectory: true)
         try FileManager.default.copyItem(at: sourceFolder, to: copyFolder)
 
         let summary = SaveMetadataDocument.scanSaves(in: tempRoot)[0]
@@ -174,9 +185,9 @@ final class SaveRoundTripTests: XCTestCase {
 
     func testAddEditAndDeleteItemsRoundTrip() throws {
         guard let sourceFolder = realSaveFolderIfAvailable() else {
-            throw XCTSkip("ManualSave-21 not present on this machine")
+            throw XCTSkip("No local Cyberpunk 2077 save folder found (set CPEM_TEST_SAVE_DIR to run)")
         }
-        let copyFolder = tempRoot.appendingPathComponent("ManualSave-21-AddEdit", isDirectory: true)
+        let copyFolder = tempRoot.appendingPathComponent("ManualSave-AddEdit", isDirectory: true)
         try FileManager.default.copyItem(at: sourceFolder, to: copyFolder)
 
         let summary = SaveMetadataDocument.scanSaves(in: tempRoot)[0]
@@ -288,9 +299,9 @@ final class SaveRoundTripTests: XCTestCase {
 
     func testScanAndBatchRepairAllBrokenItems() throws {
         guard let sourceFolder = realSaveFolderIfAvailable() else {
-            throw XCTSkip("ManualSave-21 not present on this machine")
+            throw XCTSkip("No local Cyberpunk 2077 save folder found (set CPEM_TEST_SAVE_DIR to run)")
         }
-        let copyFolder = tempRoot.appendingPathComponent("ManualSave-21-BatchRepair", isDirectory: true)
+        let copyFolder = tempRoot.appendingPathComponent("ManualSave-BatchRepair", isDirectory: true)
         try FileManager.default.copyItem(at: sourceFolder, to: copyFolder)
 
         let summary = SaveMetadataDocument.scanSaves(in: tempRoot)[0]

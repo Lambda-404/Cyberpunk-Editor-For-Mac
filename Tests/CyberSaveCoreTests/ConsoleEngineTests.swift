@@ -17,19 +17,18 @@ final class ConsoleEngineTests: XCTestCase {
     }
 
     private func realSaveFolderIfAvailable() -> URL? {
-        let savesRoot = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/CD Projekt Red/Cyberpunk 2077/Saves", isDirectory: true)
-        let preferred = savesRoot.appendingPathComponent("ManualSave-21", isDirectory: true)
-        if FileManager.default.fileExists(atPath: preferred.appendingPathComponent("sav.dat").path) {
-            return preferred
-        }
-        let entries = (try? FileManager.default.contentsOfDirectory(at: savesRoot, includingPropertiesForKeys: nil)) ?? []
-        for url in entries {
+        if let override = ProcessInfo.processInfo.environment["CPEM_TEST_SAVE_DIR"], !override.isEmpty {
+            let url = URL(fileURLWithPath: override, isDirectory: true)
             if FileManager.default.fileExists(atPath: url.appendingPathComponent("sav.dat").path) {
                 return url
             }
         }
-        return nil
+        let savesRoot = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/CD Projekt Red/Cyberpunk 2077/Saves", isDirectory: true)
+        let entries = (try? FileManager.default.contentsOfDirectory(at: savesRoot, includingPropertiesForKeys: nil)) ?? []
+        return entries
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            .first { FileManager.default.fileExists(atPath: $0.appendingPathComponent("sav.dat").path) }
     }
 
     // MARK: - Parser Tests
@@ -226,6 +225,9 @@ final class ConsoleEngineTests: XCTestCase {
         let session = try SaveSession(summary: summary, backupManager: backupManager)
 
         let originalHumanity = session.statsManager?.readPlayerAdditiveBonus(statName: "Humanity") ?? 0
+
+        // Start from a clean trainer baseline in case the local save already has boosts applied
+        _ = ConsoleEngine.executeBatch("boost reset", on: session, language: .zhHans)
 
         // Execute console boost & preset commands
         let batch = """

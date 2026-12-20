@@ -205,7 +205,7 @@ public enum TweakDBDictionary {
         makeKey(crc32: CRC32.hash(tweakDBID), length: UInt8(tweakDBID.utf8.count))
     }
 
-    // Standard attachment & root TweakDBID keys verified from Patch 2.5 AutoSave-0
+    // Standard attachment & root TweakDBID keys for Patch 2.5
     public static let genericItemRootKey = makeKey(tweakDBID: "Items.GenericItemRoot")
     public static let genericItemRootSlotKey = makeKey(tweakDBID: "AttachmentSlots.GenericItemRoot")
     public static let cyberdeckProgramSlot1Key = makeKey(tweakDBID: "AttachmentSlots.CyberdeckProgram1")

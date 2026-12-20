@@ -26,30 +26,39 @@ struct ContentView: View {
     private var sidebar: some View {
         VStack(spacing: 10) {
             // Top Brand + Folder Picker
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 10) {
+                CPEMLogoBadge(size: 34)
+                VStack(alignment: .leading, spacing: 1) {
                     Text("CPEM")
-                        .font(.system(size: 16, weight: .black, design: .monospaced))
+                        .font(.system(size: 15, weight: .black, design: .monospaced))
                         .foregroundStyle(CyberTheme.cyberYellow)
                     Text("Cyberpunk Editor For Mac")
-                        .font(.caption2)
+                        .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(CyberTheme.textSecondary)
+                        .lineLimit(1)
                 }
                 Spacer()
                 Button(action: { state.chooseSavesFolder() }) {
                     Image(systemName: "folder.badge.gearshape")
+                        .foregroundStyle(CyberTheme.textSecondary)
                 }
                 .help("更改存档目录")
                 .buttonStyle(.borderless)
 
                 Button(action: { state.refreshSaves() }) {
                     Image(systemName: "arrow.clockwise")
+                        .foregroundStyle(CyberTheme.textSecondary)
                 }
                 .help("刷新存档列表")
                 .buttonStyle(.borderless)
             }
             .padding(.horizontal, 12)
-            .padding(.top, 10)
+            .padding(.top, 12)
+
+            Rectangle()
+                .fill(CyberTheme.accentRule)
+                .frame(height: 1)
+                .padding(.horizontal, 12)
 
             // Search
             HStack(spacing: 6) {
@@ -129,12 +138,13 @@ struct ContentView: View {
     @ViewBuilder
     private var detailArea: some View {
         ZStack(alignment: .bottomTrailing) {
-            CyberTheme.background.ignoresSafeArea()
+            CyberTheme.ambientBackground.ignoresSafeArea()
 
             if state.isLoading {
                 VStack(spacing: 12) {
                     ProgressView()
                         .controlSize(.large)
+                        .tint(CyberTheme.cyberYellow)
                     Text("正在解压并解析 sav.dat 节点树...")
                         .foregroundStyle(CyberTheme.textSecondary)
                 }
@@ -151,7 +161,9 @@ struct ContentView: View {
             } else if let session = state.session {
                 VStack(spacing: 0) {
                     headerBar(summary: session.summary)
-                    Divider().overlay(CyberTheme.border)
+                    Rectangle()
+                        .fill(CyberTheme.accentRule)
+                        .frame(height: 1)
                     tabBar
                     Divider().overlay(CyberTheme.border)
 

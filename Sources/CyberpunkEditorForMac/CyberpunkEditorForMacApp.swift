@@ -17,7 +17,7 @@ struct CyberpunkEditorForMacApp: App {
                 .frame(minWidth: 1120, minHeight: 740)
         }
         .windowStyle(.titleBar)
-        .defaultSize(width: 1240, height: 800)
+        .defaultSize(width: 1260, height: 820)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("刷新存档列表") {
@@ -41,6 +41,14 @@ struct CyberpunkEditorForMacApp: App {
                     appState.clearConsoleLogs()
                 }
                 .keyboardShortcut("k", modifiers: [.command])
+            }
+
+            CommandGroup(replacing: .help) {
+                Button("GitHub 仓库 (CPEM)") {
+                    if let url = URL(string: "https://github.com/Lambda-404/Cyberpunk-Editor-For-Mac") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
             }
         }
     }
