@@ -1,0 +1,32 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# SwiftPM / Xcode
+.build/
+.swiftpm/
+DerivedData/
+*.xcodeproj
+*.xcworkspace
+*.xcuserdata
+dist/
+
+# Personal game save backups & save data
+backups/
+*.sav
+*.dat
+
+# Script caches & large extracted/raw database files
+scripts/.cache/
+*.kark
+*.raw
+__pycache__/
+*.py[cod]
+
+# Editors / local env
+.vscode/
+.idea/
+.env
+.env.*
